@@ -1,6 +1,6 @@
 cask "seqora" do
-  version "0.6.3"
-  sha256 "67da0667ec7efb781b1d27af21b770e07f4956195b6f6aaa7ed22d9eeedc1241"
+  version "0.6.4"
+  sha256 "b6b9c0ab4475401b2c5c027a065bd43f4df0ccb61310605140d9cd42a5973901"
 
   url "https://releases.seqora.dev/releases/#{version}/downloads/Seqora_#{version}_universal.dmg"
   name "Seqora"
