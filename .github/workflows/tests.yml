@@ -20,3 +20,13 @@ jobs:
         uses: Homebrew/actions/setup-homebrew@bc9c5b2478f4c3e20de6a5d286d35d6cc16df46d # main
       - name: Test the cask
         run: .github/scripts/test-cask.sh
+
+  test-linux:
+    name: Install and uninstall on x86_64 Linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Set up Homebrew with this tap
+        uses: Homebrew/actions/setup-homebrew@bc9c5b2478f4c3e20de6a5d286d35d6cc16df46d # main
+      - name: Test the cask
+        run: .github/scripts/test-cask.sh

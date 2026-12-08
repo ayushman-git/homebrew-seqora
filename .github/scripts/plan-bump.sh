@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Decides whether the cask needs a new version, and checks that the DMG it
-# will point at is the one the release recorded in SHA256SUMS.txt.
-# Writes submit, version, sha256 and arch (universal or aarch64) to $GITHUB_OUTPUT.
+# Decides whether the cask needs a new version, and checks that the DMG and
+# AppImage it will point at are the ones the release recorded in SHA256SUMS.txt.
+# Writes submit, version, sha256 (DMG) and linux_sha256 (AppImage) to $GITHUB_OUTPUT.
 set -euo pipefail
 
 BASE_URL=https://releases.seqora.dev
@@ -31,36 +31,35 @@ if [[ "$newest" != "$version" && "${ALLOW_DOWNGRADE:-false}" != true ]]; then
   skip "$version is older than the cask's $current."
 fi
 
-# From the first universal release on, the Mac download is one DMG for Apple
-# Silicon and Intel; releases up to 0.6.1 shipped an Apple Silicon DMG only.
+# The cask installs the universal DMG on macOS and the x86_64 AppImage on
+# Linux, so the release must have both.
 release="$BASE_URL/releases/$version"
 sums=$(curl --fail --silent --show-error --location "$release/SHA256SUMS.txt")
 checksum() {
   awk -v file="$1" '$2 == file || $2 == "*" file { print tolower($1) }' <<< "$sums"
 }
-arch=universal
-dmg="Seqora_${version}_${arch}.dmg"
-expected=$(checksum "$dmg")
-if [[ -z "$expected" ]]; then
-  arch=aarch64
-  dmg="Seqora_${version}_${arch}.dmg"
-  expected=$(checksum "$dmg")
-fi
-[[ "$expected" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::$release/SHA256SUMS.txt has no entry for a universal or Apple Silicon DMG."; exit 1; }
 
 download=$(mktemp)
 trap 'rm -f "$download"' EXIT
-curl --fail --silent --show-error --location --output "$download" "$release/downloads/$dmg"
-actual=$(shasum -a 256 "$download" | cut -d ' ' -f 1)
-if [[ "$actual" != "$expected" ]]; then
-  echo "::error::$dmg hashes to $actual, but SHA256SUMS.txt records $expected."
-  exit 1
-fi
+verify() {
+  local file=$1 expected actual
+  expected=$(checksum "$file")
+  [[ "$expected" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::$release/SHA256SUMS.txt has no entry for $file." >&2; exit 1; }
+  curl --fail --silent --show-error --location --output "$download" "$release/downloads/$file"
+  actual=$(shasum -a 256 "$download" | cut -d ' ' -f 1)
+  if [[ "$actual" != "$expected" ]]; then
+    echo "::error::$file hashes to $actual, but SHA256SUMS.txt records $expected." >&2
+    exit 1
+  fi
+  echo "$actual"
+}
+dmg_sha256=$(verify "Seqora_${version}_universal.dmg")
+appimage_sha256=$(verify "Seqora_${version}_amd64.AppImage")
 
-echo "Updating the cask from $current to $version ($actual)."
+echo "Updating the cask from $current to $version (DMG $dmg_sha256, AppImage $appimage_sha256)."
 {
   echo "submit=true"
   echo "version=$version"
-  echo "sha256=$actual"
-  echo "arch=$arch"
+  echo "sha256=$dmg_sha256"
+  echo "linux_sha256=$appimage_sha256"
 } >> "$OUTPUT"
